@@ -1,19 +1,23 @@
 {
-  "name": "kickstart",
+  "name": "NATS",
+  "upstream_name": "NATS Server 2.15",
   "description": {
-    "en": "My kickstart module"
+    "en": "NATS messaging with JetStream persistence for other modules, such as real-time KumoMTA events, with an optional NUI dashboard behind single sign-on"
   },
-  "categories": [],
+  "categories": [
+    "development"
+  ],
   "authors": [
     {
-      "name": "Name Surname",
-      "email": "author@yourmail.org"
+      "name": "Genius Dynamics",
+      "email": "support@genius.africa"
     }
   ],
   "docs": {
-    "documentation_url": "https://docs.kickstart.com/",
-    "bug_url": "https://github.com/NethServer/dev",
-    "code_url": "https://github.com/author/ns8-kickstart"
+    "documentation_url": "https://github.com/geniusdynamics/ns8-nats#readme",
+    "bug_url": "https://github.com/geniusdynamics/ns8-nats/issues",
+    "code_url": "https://github.com/geniusdynamics/ns8-nats",
+    "relnotes_url": "https://github.com/geniusdynamics/ns8-nats/releases"
   },
-  "source": "ghcr.io/nethserver/kickstart"
+  "source": "ghcr.io/geniusdynamics/nats"
 }

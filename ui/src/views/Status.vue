@@ -1,5 +1,6 @@
 <!--
   Copyright (C) 2023 Nethesis S.r.l.
+  Copyright (C) 2026 Genius Dynamics
   SPDX-License-Identifier: GPL-3.0-or-later
 -->
 <template>
@@ -43,29 +44,92 @@
       <cv-column :md="4" :max="4">
         <NsInfoCard
           light
-          :title="$t('status.kickstart_webapp')"
-          :description="this.host ? this.host : $t('status.not_configured')"
-          :icon="Wikis32"
-          :loading="loading.getConfiguration"
-          :isErrorShown="error.getConfiguration"
-          :errorTitle="$t('error.cannot_retrieve_configuration')"
-          :errorDescription="error.getConfiguration"
+          :title="serverTitle"
+          :description="serverDescription"
+          :icon="Router32"
+          :loading="loading.getServerStatus"
+          :isErrorShown="!!error.getServerStatus"
+          :errorTitle="$t('action.get-server-status')"
+          :errorDescription="error.getServerStatus"
           class="min-height-card"
         >
           <template slot="content">
             <NsButton
-              v-if="this.host"
+              v-if="!server.configured && !loading.getServerStatus"
+              kind="ghost"
+              :icon="ArrowRight20"
+              @click="goToAppPage(instanceName, 'settings')"
+            >
+              {{ $t("status.configure") }}
+            </NsButton>
+            <div v-else-if="server.running" class="card-rows">
+              <div>
+                {{ $t("status.version") }}:
+                <strong>{{ server.version }}</strong>
+              </div>
+              <div>
+                {{ $t("status.uptime") }}: <strong>{{ server.uptime }}</strong>
+              </div>
+              <div>
+                {{ $t("status.connections") }}:
+                <strong>{{ server.connections }}</strong>
+              </div>
+            </div>
+          </template>
+        </NsInfoCard>
+      </cv-column>
+      <cv-column :md="4" :max="4">
+        <NsInfoCard
+          light
+          :title="String(server.jetstream.messages)"
+          :description="$t('status.jetstream_messages')"
+          :icon="DataBase32"
+          :loading="loading.getServerStatus"
+          class="min-height-card"
+        >
+          <template slot="content">
+            <div v-if="server.running" class="card-rows">
+              <div>
+                {{ $t("status.streams_count") }}:
+                <strong>{{ server.jetstream.streams }}</strong>
+              </div>
+              <div>
+                {{ $t("status.consumers_count") }}:
+                <strong>{{ server.jetstream.consumers }}</strong>
+              </div>
+              <div>
+                {{ $t("status.storage") }}:
+                <strong>{{ server.jetstream.bytes | byteFormat }}</strong>
+              </div>
+            </div>
+          </template>
+        </NsInfoCard>
+      </cv-column>
+      <cv-column :md="4" :max="4">
+        <NsInfoCard
+          light
+          :title="$t('status.dashboard')"
+          :description="
+            server.dashboard_url
+              ? server.dashboard_url
+              : $t('status.dashboard_disabled')
+          "
+          :icon="Dashboard32"
+          :loading="loading.getServerStatus"
+          class="min-height-card"
+        >
+          <template slot="content">
+            <NsButton
+              v-if="server.dashboard_url"
               kind="ghost"
               :icon="Launch20"
-              :disabled="loading.getConfiguration"
-              @click="goToWebapp"
+              @click="goToDashboard"
             >
-              {{ $t("status.open_webapp") }}
+              {{ $t("status.open_dashboard") }}
             </NsButton>
             <NsButton
               v-else
               kind="ghost"
-              :disabled="loading.getConfiguration"
               :icon="ArrowRight20"
               @click="goToAppPage(instanceName, 'settings')"
             >
@@ -80,7 +144,7 @@
           :title="status.instance || '-'"
           :description="$t('status.app_instance')"
           :icon="Application32"
-          :loading="loading.getStatus || loading.getConfiguration"
+          :loading="loading.getStatus"
           class="min-height-card"
         />
       </cv-column>
@@ -91,7 +155,7 @@
           :titleTooltip="installationNodeTitleTooltip"
           :description="$t('status.installation_node')"
           :icon="Chip32"
-          :loading="loading.getStatus || loading.getConfiguration"
+          :loading="loading.getStatus"
           class="min-height-card"
         />
       </cv-column>
@@ -134,6 +198,163 @@
           :moduleId="instanceName"
           light
         />
+      </cv-column>
+    </cv-row>
+    <!-- streams -->
+    <cv-row>
+      <cv-column class="page-subtitle">
+        <h4>{{ $tc("status.streams", 2) }}</h4>
+      </cv-column>
+    </cv-row>
+    <cv-row>
+      <cv-column>
+        <cv-tile light>
+          <div v-if="!loading.getServerStatus">
+            <NsEmptyState
+              v-if="!server.streams.length"
+              :title="$t('status.no_streams')"
+            >
+            </NsEmptyState>
+            <cv-structured-list v-else>
+              <template slot="headings">
+                <cv-structured-list-heading>{{
+                  $t("status.name")
+                }}</cv-structured-list-heading>
+                <cv-structured-list-heading>{{
+                  $t("status.subjects")
+                }}</cv-structured-list-heading>
+                <cv-structured-list-heading>{{
+                  $t("status.owner")
+                }}</cv-structured-list-heading>
+                <cv-structured-list-heading>{{
+                  $t("status.messages")
+                }}</cv-structured-list-heading>
+                <cv-structured-list-heading>{{
+                  $t("status.size")
+                }}</cv-structured-list-heading>
+                <cv-structured-list-heading>{{
+                  $t("status.max_age")
+                }}</cv-structured-list-heading>
+              </template>
+              <template slot="items">
+                <cv-structured-list-item
+                  v-for="stream in server.streams"
+                  :key="stream.name"
+                >
+                  <cv-structured-list-data class="break-word">{{
+                    stream.name
+                  }}</cv-structured-list-data>
+                  <cv-structured-list-data class="break-word">{{
+                    stream.subjects.join(", ")
+                  }}</cv-structured-list-data>
+                  <cv-structured-list-data>{{
+                    stream.owner || "-"
+                  }}</cv-structured-list-data>
+                  <cv-structured-list-data>{{
+                    stream.messages
+                  }}</cv-structured-list-data>
+                  <cv-structured-list-data>{{
+                    stream.bytes | byteFormat
+                  }}</cv-structured-list-data>
+                  <cv-structured-list-data>{{
+                    $tc("status.hours", stream.max_age_hours, {
+                      count: stream.max_age_hours,
+                    })
+                  }}</cv-structured-list-data>
+                </cv-structured-list-item>
+              </template>
+            </cv-structured-list>
+          </div>
+          <cv-skeleton-text
+            v-else
+            :paragraph="true"
+            :line-count="4"
+          ></cv-skeleton-text>
+        </cv-tile>
+      </cv-column>
+    </cv-row>
+    <!-- clients -->
+    <cv-row>
+      <cv-column class="page-subtitle">
+        <h4>{{ $tc("status.clients", 2) }}</h4>
+      </cv-column>
+    </cv-row>
+    <cv-row v-if="error.listClients">
+      <cv-column>
+        <NsInlineNotification
+          kind="error"
+          :title="$t('action.list-clients')"
+          :description="error.listClients"
+          :showCloseButton="false"
+        />
+      </cv-column>
+    </cv-row>
+    <cv-row>
+      <cv-column>
+        <cv-tile light>
+          <div v-if="!loading.listClients">
+            <NsEmptyState
+              v-if="!clients.length"
+              :title="$t('status.no_clients')"
+            >
+              <template #description>
+                {{ $t("status.no_clients_description") }}
+              </template>
+            </NsEmptyState>
+            <cv-structured-list v-else>
+              <template slot="headings">
+                <cv-structured-list-heading>{{
+                  $t("status.client")
+                }}</cv-structured-list-heading>
+                <cv-structured-list-heading>{{
+                  $t("status.publish")
+                }}</cv-structured-list-heading>
+                <cv-structured-list-heading>{{
+                  $t("status.subscribe")
+                }}</cv-structured-list-heading>
+                <cv-structured-list-heading>{{
+                  $tc("status.streams", 1)
+                }}</cv-structured-list-heading>
+                <cv-structured-list-heading>{{
+                  $t("status.granted")
+                }}</cv-structured-list-heading>
+              </template>
+              <template slot="items">
+                <cv-structured-list-item
+                  v-for="client in clients"
+                  :key="client.client_id"
+                >
+                  <cv-structured-list-data>{{
+                    client.client_id
+                  }}</cv-structured-list-data>
+                  <cv-structured-list-data class="break-word">{{
+                    client.publish.join(", ") || "-"
+                  }}</cv-structured-list-data>
+                  <cv-structured-list-data class="break-word">{{
+                    client.subscribe.join(", ")
+                  }}</cv-structured-list-data>
+                  <cv-structured-list-data>
+                    {{ client.stream || "-" }}
+                    <cv-tag
+                      v-if="client.consumer"
+                      kind="blue"
+                      :label="$t('status.consumer')"
+                      size="sm"
+                    />
+                  </cv-structured-list-data>
+                  <cv-structured-list-data>{{
+                    client.updated || "-"
+                  }}</cv-structured-list-data>
+                </cv-structured-list-item>
+              </template>
+            </cv-structured-list>
+          </div>
+          <cv-skeleton-text
+            v-else
+            :paragraph="true"
+            :line-count="4"
+          ></cv-skeleton-text>
+        </cv-tile>
       </cv-column>
     </cv-row>
     <!-- services -->
@@ -295,6 +516,7 @@ import {
   UtilService,
   PageTitleService,
 } from "@nethserver/ns8-ui-lib";
+import Dashboard32 from "@carbon/icons-vue/es/dashboard/32";
 
 export default {
   name: "Status",
@@ -313,10 +535,22 @@ export default {
       q: {
         page: "status",
       },
+      Dashboard32,
       urlCheckInterval: null,
       isRedirectChecked: false,
       redirectTimeout: 0,
-      host: "",
+      server: {
+        configured: true,
+        running: false,
+        url: "",
+        dashboard_url: "",
+        version: "",
+        uptime: "",
+        connections: 0,
+        jetstream: { streams: 0, consumers: 0, messages: 0, bytes: 0 },
+        streams: [],
+      },
+      clients: [],
       status: {
         instance: "",
         services: [],
@@ -329,17 +563,31 @@ export default {
         getStatus: false,
         listBackupRepositories: false,
         listBackups: false,
-        getConfiguration: false,
+        getServerStatus: false,
+        listClients: false,
       },
       error: {
         getStatus: "",
         listBackupRepositories: "",
         listBackups: "",
+        getServerStatus: "",
+        listClients: "",
       },
     };
   },
   computed: {
     ...mapState(["instanceName", "instanceLabel", "core", "appName"]),
+    serverTitle() {
+      if (!this.server.configured) {
+        return this.$t("status.not_configured");
+      }
+      return this.server.running
+        ? this.$t("status.running")
+        : this.$t("status.not_running");
+    },
+    serverDescription() {
+      return this.server.url || this.$t("status.nats_server");
+    },
     installationNodeTitle() {
       if (this.status && this.status.node) {
         if (this.status.node_ui_name) {
@@ -379,33 +627,35 @@ export default {
     clearTimeout(this.redirectTimeout);
   },
   created() {
-    this.getConfiguration();
+    this.getServerStatus();
+    this.listClients();
     this.getStatus();
     this.listBackupRepositories();
   },
   methods: {
-    goToWebapp() {
-      window.open(`https://${this.host}`, "_blank");
+    goToDashboard() {
+      window.open(this.server.dashboard_url, "_blank");
     },
-    async getConfiguration() {
-      this.loading.getConfiguration = true;
-      this.error.getConfiguration = "";
-      const taskAction = "get-configuration";
+    runReaderTask(taskAction, loadingKey, onCompleted) {
+      this.loading[loadingKey] = true;
+      this.error[loadingKey] = "";
       const eventId = this.getUuid();
-
-      // register to task error
       this.core.$root.$once(
         `${taskAction}-aborted-${eventId}`,
-        this.getConfigurationAborted
+        (taskResult, taskContext) => {
+          console.error(`${taskContext.action} aborted`, taskResult);
+          this.error[loadingKey] = this.$t("error.generic_error");
+          this.loading[loadingKey] = false;
+        }
       );
-
-      // register to task completion
       this.core.$root.$once(
         `${taskAction}-completed-${eventId}`,
-        this.getConfigurationCompleted
+        (taskContext, taskResult) => {
+          onCompleted(taskResult.output);
+          this.loading[loadingKey] = false;
+        }
       );
-
-      const res = await to(
+      return to(
         this.createModuleTaskForApp(this.instanceName, {
           action: taskAction,
           extra: {
@@ -414,25 +664,27 @@ export default {
             eventId,
           },
         })
+      ).then((res) => {
+        if (res[0]) {
+          console.error(`error creating task ${taskAction}`, res[0]);
+          this.error[loadingKey] = this.getErrorMessage(res[0]);
+          this.loading[loadingKey] = false;
+        }
+      });
+    },
+    getServerStatus() {
+      return this.runReaderTask(
+        "get-server-status",
+        "getServerStatus",
+        (output) => {
+          this.server = output;
+        }
       );
-      const err = res[0];
-
-      if (err) {
-        console.error(`error creating task ${taskAction}`, err);
-        this.error.getConfiguration = this.getErrorMessage(err);
-        this.loading.getConfiguration = false;
-        return;
-      }
     },
-    getConfigurationAborted(taskResult, taskContext) {
-      console.error(`${taskContext.action} aborted`, taskResult);
-      this.error.getConfiguration = this.$t("error.generic_error");
-      this.loading.getConfiguration = false;
-    },
-    getConfigurationCompleted(taskContext, taskResult) {
-      const config = taskResult.output;
-      this.host = config.host;
-      this.loading.getConfiguration = false;
+    listClients() {
+      return this.runReaderTask("list-clients", "listClients", (output) => {
+        this.clients = output.clients;
+      });
     },
     async getStatus() {
       this.loading.getStatus = true;
@@ -599,5 +851,10 @@ export default {
 .break-word {
   word-wrap: break-word;
   max-width: 30vw;
+}
+
+.card-rows {
+  text-align: center;
+  line-height: 1.6;
 }
 </style>
