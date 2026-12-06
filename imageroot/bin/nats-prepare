@@ -7,7 +7,7 @@
 
 #
 # ExecStartPre of the NATS units: render state/nats/nats.json (users with
-# bcrypt hashes), state/pod.env (published ports) and, with the dashboard
+# bcrypt hashes), state/pod.args (published ports) and, with the dashboard
 # on, the NUI connection and the oauth2-proxy environment. Secrets are
 # written to 0600 files only.
 #

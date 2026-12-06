@@ -350,9 +350,8 @@ def render_server_config(values=None, clients=None):
     return write_private(os.path.join(cfgdir, "nats.json"), json.dumps(config, indent=2) + "\n")
 
 
-def render_pod_env():
-    """Write state/pod.env with the published ports of the pod. Returns
-    True when it changed: the pod must be created again."""
+def pod_publish_args():
+    """--publish options of the pod"""
     p = ports()
     host = vpn_ip()
     publish = []
@@ -363,7 +362,14 @@ def render_pod_env():
         f"--publish=127.0.0.1:{p['monitor']}:8222",
         f"--publish=127.0.0.1:{p['dashboard']}:{OAUTH2_PROXY_PORT}",
     ]
-    return write_private(state_path("pod.env"), "NATS_POD_PUBLISH=" + " ".join(publish) + "\n", 0o644)
+    return publish
+
+
+def render_pod_env():
+    """Write state/pod.args with the published ports of the pod (read by
+    nats-pod-create). Returns True when it changed: the pod must be
+    created again."""
+    return write_private(state_path("pod.args"), "\n".join(pod_publish_args()) + "\n", 0o644)
 
 
 def render_dashboard(values=None):

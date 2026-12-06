@@ -5,7 +5,7 @@
 
 #
 # Pod of the NATS server and of the optional dashboard (NUI behind
-# oauth2-proxy). Published ports (state/pod.env, rendered by nats-prepare):
+# oauth2-proxy). Published ports (state/pod.args, rendered by nats-prepare):
 # - NATS clients: node cluster VPN address and loopback only
 # - monitoring (8222): loopback only, read by the module actions
 # - dashboard (oauth2-proxy): loopback only, Traefik upstream
@@ -18,17 +18,12 @@ Before=nats-server.service
 [Service]
 Environment=PODMAN_SYSTEMD_UNIT=%n
 EnvironmentFile=%S/state/environment
-EnvironmentFile=-%S/state/pod.env
 WorkingDirectory=%S/state
 Restart=always
 TimeoutStopSec=70
 ExecStartPre=/bin/rm -f %t/nats.pid %t/nats.pod-id
 ExecStartPre=runagent nats-prepare
-ExecStartPre=/usr/bin/podman pod create --infra-conmon-pidfile %t/nats.pid \
-    --pod-id-file %t/nats.pod-id \
-    --name nats \
-    $NATS_POD_PUBLISH \
-    --replace
+ExecStartPre=runagent nats-pod-create %t/nats.pid %t/nats.pod-id
 ExecStart=/usr/bin/podman pod start --pod-id-file %t/nats.pod-id
 ExecStop=/usr/bin/podman pod stop --ignore --pod-id-file %t/nats.pod-id -t 40
 ExecStopPost=/usr/bin/podman pod rm --ignore -f --pod-id-file %t/nats.pod-id
