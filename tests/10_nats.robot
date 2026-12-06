@@ -111,7 +111,8 @@ Passwords are not stored in clear
 
 Secret files are private
     ${output} =    Execute Command    stat -c '%a %n' /home/${module_id}/.config/state/secrets.env /home/${module_id}/.config/state/clients.json /home/${module_id}/.config/state/nats/nats.json
-    ${modes} =    Get Lines Matching Regexp    ${output}    ^600
+    # The pattern must match the whole line
+    ${modes} =    Get Lines Matching Regexp    ${output}    600 .*
     ${count} =    Get Line Count    ${modes}
     Should Be Equal As Integers    ${count}    3
 
