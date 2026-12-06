@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# The ns8-idp instance of the dashboard login changed (for example its
+# host name, so the issuer URL): register the client again, store the new
+# issuer and restart oauth2-proxy.
+#
+
+import json
+import sys
+import agent
+import nats_ns8 as nm
+
+event = json.load(sys.stdin)
+provider = nm.env("OIDC_PROVIDER")
+if not nm.is_dashboard() or provider in ("", "manual") or event.get("module_id") != provider:
+    sys.exit(0)
+
+registered = nm.register_idp_client(provider, nm.env("OIDC_DOMAIN"), nm.env("TRAEFIK_HOST"))
+if not registered:
+    nm.warning(f"register-client on {provider} failed: the dashboard login may not work")
+    sys.exit(0)
+nm.set_secret("OIDC_CLIENT_SECRET", registered["client_secret"])
+agent.mset_env({"OIDC_ISSUER": registered["issuer"], "OIDC_CLIENT_ID": registered["client_id"]})
+nm.systemctl("-T", "try-restart", nm.UNITS["oauth2-proxy"])

@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Start the clone. The core copied state/ and the volumes with the
+# services of the source stopped: client users, streams and their
+# messages come over as they were. The dashboard stays off: its host
+# name is still served by the source; turn it on from Settings.
+#
+
+import os
+import agent
+import agent.tasks
+import nats_ns8 as nm
+
+agent.mset_env({"NATS_DASHBOARD": "0", "TRAEFIK_LETS_ENCRYPT": "False"})
+ret = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data={
+    "stream_max_age_hours": nm.stream_max_age_hours(),
+    "dashboard": False,
+})
+agent.assert_exp(ret["exit_code"] == 0, "configure-module failed")

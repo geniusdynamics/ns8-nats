@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Delete the NATS user of a client (role natsclient) and reload the
+# server: its connections are closed. The streams of the client and their
+# messages are kept (other clients may still read them); they expire with
+# their maximum age. Also run by the module-removed event handler.
+#
+
+import json
+import sys
+import nats_ns8 as nm
+
+data = json.load(sys.stdin)
+if not nm.is_configured():
+    nm.validation_error("", "", "not_configured")
+client_id = nm.resolve_client_id(data)
+
+with nm.Lock():
+    clients = nm.read_clients()
+    revoked = clients["clients"].pop(client_id, None) is not None
+    if revoked:
+        nm.write_clients(clients)
+        nm.render_server_config(clients=clients)
+        nm.reload_server()
+        print(f"NATS user {client_id} revoked", file=sys.stderr)
+json.dump({"client_id": client_id, "revoked": revoked}, fp=sys.stdout)

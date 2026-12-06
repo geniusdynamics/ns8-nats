@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Store the settings. Non-secret values go to the module environment; the
+# OIDC client secret goes to the 0600 file state/secrets.env only.
+#
+# With an ns8-idp provider the module binds the user domain of the realm
+# (cluster:accountconsumer) and registers its OIDC client there
+# (idp@any:clientadm, register-client), which returns the issuer and the
+# client secret.
+#
+
+import json
+import sys
+import agent
+import nats_ns8 as nm
+
+data = json.load(sys.stdin)
+dashboard = bool(data.get("dashboard"))
+envmap = {
+    "NATS_CONFIGURED": "1",
+    "NATS_STREAM_MAX_AGE_HOURS": str(data.get("stream_max_age_hours") or nm.stream_max_age_hours()),
+    "NATS_DASHBOARD": "1" if dashboard else "0",
+}
+
+if dashboard:
+    host = data["ui_host"].strip()
+    provider = data["oidc_provider"]
+    groups = ",".join(g.strip() for g in data.get("oidc_allowed_groups") or [] if g.strip())
+    envmap.update({
+        "TRAEFIK_HOST": host,
+        "TRAEFIK_HTTP2HTTPS": str(data.get("http2https", True)),
+        "TRAEFIK_LETS_ENCRYPT": str(data.get("lets_encrypt", False)),
+        "OIDC_PROVIDER": provider,
+        "OIDC_ALLOWED_GROUPS": groups,
+    })
+    if provider == "manual":
+        envmap.update({
+            "OIDC_DOMAIN": "",
+            "OIDC_ISSUER": data["oidc_issuer"].strip(),
+            "OIDC_CLIENT_ID": data["oidc_client_id"].strip(),
+        })
+        if data.get("oidc_client_secret"):
+            nm.set_secret("OIDC_CLIENT_SECRET", data["oidc_client_secret"])
+        agent.bind_user_domains([])
+    else:
+        domain = data["oidc_domain"]
+        if not agent.bind_user_domains([domain]):
+            print(agent.SD_ERR + f"Cannot bind the user domain {domain}", file=sys.stderr)
+            sys.exit(1)
+        registered = nm.register_idp_client(provider, domain, host)
+        if not registered:
+            print(agent.SD_ERR + f"register-client on {provider} failed", file=sys.stderr)
+            agent.set_status("validation-failed")
+            json.dump([{"field": "oidc_provider", "parameter": "oidc_provider", "value": provider,
+                        "error": "oidc_registration_failed"}], fp=sys.stdout)
+            sys.exit(3)
+        nm.set_secret("OIDC_CLIENT_SECRET", registered["client_secret"])
+        envmap.update({
+            "OIDC_DOMAIN": domain,
+            "OIDC_ISSUER": registered["issuer"],
+            "OIDC_CLIENT_ID": registered["client_id"],
+        })
+else:
+    # The dashboard settings are kept, so it can be turned on again; only
+    # the user domain binding of the idp realm is dropped
+    if nm.env("OIDC_PROVIDER") not in ("", "manual"):
+        agent.bind_user_domains([])
+
+agent.mset_env(envmap)

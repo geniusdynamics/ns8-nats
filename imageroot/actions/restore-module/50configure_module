@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Start the restored instance. The backup holds the client users (bcrypt
+# hashes), the module secrets and the configuration of the streams, not
+# their messages: at the first start the missing streams are created
+# empty (restore marker). The dashboard stays off: its host name may still
+# be served by the original instance and the OIDC client must be
+# registered again; turn it on from Settings.
+#
+
+import json
+import os
+import sys
+import agent
+import agent.tasks
+import nats_ns8 as nm
+
+renv = json.load(sys.stdin).get("environment", {})
+nm.write_private(nm.state_path(nm.RESTORE_MARKER), "1\n")
+max_age = str(renv.get("NATS_STREAM_MAX_AGE_HOURS", nm.DEFAULT_MAX_AGE_HOURS))
+ret = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data={
+    "stream_max_age_hours": int(max_age) if max_age.isdigit() and int(max_age) > 0 else nm.DEFAULT_MAX_AGE_HOURS,
+    "dashboard": False,
+})
+agent.assert_exp(ret["exit_code"] == 0, "configure-module failed")

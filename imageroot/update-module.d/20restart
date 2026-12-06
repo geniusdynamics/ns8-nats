@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Restart the running units with the new images. The configuration is
+# rendered again at start (nats-prepare), so new module releases can
+# change it. The JetStream store is kept; clients reconnect.
+#
+
+import sys
+import nats_ns8 as nm
+
+if not nm.is_configured():
+    sys.exit(0)
+units = [nm.UNITS["pod"], nm.UNITS["server"]]
+if nm.is_dashboard():
+    units += [nm.UNITS["nui"], nm.UNITS["oauth2-proxy"]]
+nm.systemctl("-T", "try-restart", *units)

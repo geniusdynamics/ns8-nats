@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Copy the settings of the backup. The dashboard comes back off (see
+# 50configure_module), but its settings are kept for the Settings page.
+#
+
+import json
+import sys
+import agent
+
+renv = json.load(sys.stdin).get("environment", {})
+envmap = {"NATS_CONFIGURED": "", "NATS_DASHBOARD": "0"}
+for key in ("NATS_STREAM_MAX_AGE_HOURS", "TRAEFIK_HOST", "TRAEFIK_HTTP2HTTPS", "OIDC_PROVIDER",
+            "OIDC_DOMAIN", "OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_ALLOWED_GROUPS"):
+    if key in renv:
+        envmap[key] = renv[key]
+# Never restore Let's Encrypt: the DNS may not point to this node yet
+envmap["TRAEFIK_LETS_ENCRYPT"] = "False"
+agent.mset_env(envmap)

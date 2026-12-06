@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# A module was removed: delete its NATS user, if it was a client. Its
+# streams and their messages are kept until they expire (a bridge may still
+# be reading them).
+#
+
+import json
+import sys
+import nats_ns8 as nm
+
+event = json.load(sys.stdin)
+removed = event.get("module") or event.get("module_id") or ""
+if not nm.is_configured() or not removed or removed == nm.env("MODULE_ID"):
+    sys.exit(0)
+
+with nm.Lock():
+    clients = nm.read_clients()
+    if clients["clients"].pop(removed, None) is None:
+        sys.exit(0)
+    nm.write_clients(clients)
+    nm.render_server_config(clients=clients)
+    nm.reload_server()
+print(f"NATS user {removed} revoked: the module was removed", file=sys.stderr)

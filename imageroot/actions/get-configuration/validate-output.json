@@ -1,0 +1,57 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Get NATS configuration",
+    "$id": "http://nethserver.org/json-schema/task/output/nats/get-configuration",
+    "description": "Settings of configure-module (without the OIDC client secret), the client endpoint and the dashboard login choices",
+    "type": "object",
+    "required": [
+        "configured",
+        "stream_max_age_hours",
+        "dashboard",
+        "ui_host",
+        "http2https",
+        "lets_encrypt",
+        "oidc_provider",
+        "oidc_domain",
+        "oidc_issuer",
+        "oidc_client_id",
+        "oidc_client_secret_set",
+        "oidc_allowed_groups",
+        "host",
+        "port",
+        "url",
+        "oidc_providers",
+        "user_domains"
+    ],
+    "properties": {
+        "configured": {"type": "boolean"},
+        "stream_max_age_hours": {"type": "integer"},
+        "dashboard": {"type": "boolean"},
+        "ui_host": {"type": "string"},
+        "http2https": {"type": "boolean"},
+        "lets_encrypt": {"type": "boolean"},
+        "oidc_provider": {"type": "string"},
+        "oidc_domain": {"type": "string"},
+        "oidc_issuer": {"type": "string"},
+        "oidc_client_id": {"type": "string"},
+        "oidc_client_secret_set": {"type": "boolean"},
+        "oidc_allowed_groups": {"type": "array", "items": {"type": "string"}},
+        "host": {"type": "string", "description": "Address of the client port: the node cluster VPN address"},
+        "port": {"type": "integer"},
+        "url": {"type": "string"},
+        "version": {"type": "string"},
+        "oidc_providers": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["module_id"],
+                "properties": {
+                    "module_id": {"type": "string"},
+                    "ui_name": {"type": "string"},
+                    "host": {"type": "string"}
+                }
+            }
+        },
+        "user_domains": {"type": "array", "items": {"type": "string"}}
+    }
+}

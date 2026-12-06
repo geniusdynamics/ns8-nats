@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Remove the service record and tell the clients (service-nats-changed
+# with "removed": true). Traefik drops the dashboard route on the
+# module-removed event.
+#
+
+import nats_ns8 as nm
+
+try:
+    nm.unpublish_record()
+except Exception as ex:
+    nm.warning(f"Cannot remove the service record: {ex}")

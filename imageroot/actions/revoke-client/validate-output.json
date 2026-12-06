@@ -1,0 +1,11 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Revoked client",
+    "$id": "http://nethserver.org/json-schema/task/output/nats/revoke-client",
+    "type": "object",
+    "required": ["client_id", "revoked"],
+    "properties": {
+        "client_id": {"type": "string"},
+        "revoked": {"type": "boolean", "description": "False when the client had no user"}
+    }
+}

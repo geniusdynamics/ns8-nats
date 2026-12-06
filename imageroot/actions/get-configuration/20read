@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Current settings, the client endpoint, the ns8-idp instances and the
+# user domains for the dashboard login. No secrets: readers can run it.
+#
+
+import json
+import sys
+import agent
+import nats_ns8 as nm
+
+try:
+    rdb = agent.redis_connect(use_replica=True)
+    providers = [{k: p[k] for k in ("module_id", "ui_name", "host")} for p in nm.oidc_providers(rdb)]
+    domains = nm.user_domains(rdb)
+except Exception as ex:
+    nm.warning(f"Cannot list the OIDC providers and user domains: {type(ex).__name__}")
+    providers, domains = [], []
+
+groups = [g for g in nm.env("OIDC_ALLOWED_GROUPS").split(",") if g]
+json.dump({
+    "configured": nm.is_configured(),
+    "stream_max_age_hours": nm.stream_max_age_hours(),
+    "dashboard": nm.is_dashboard(),
+    "ui_host": nm.env("TRAEFIK_HOST"),
+    "http2https": nm.env("TRAEFIK_HTTP2HTTPS", "True").lower() == "true",
+    "lets_encrypt": nm.env("TRAEFIK_LETS_ENCRYPT", "False").lower() == "true",
+    "oidc_provider": nm.env("OIDC_PROVIDER"),
+    "oidc_domain": nm.env("OIDC_DOMAIN"),
+    "oidc_issuer": nm.env("OIDC_ISSUER"),
+    "oidc_client_id": nm.env("OIDC_CLIENT_ID"),
+    "oidc_client_secret_set": bool(nm.read_secrets().get("OIDC_CLIENT_SECRET")),
+    "oidc_allowed_groups": groups,
+    "host": nm.local_host(),
+    "port": nm.ports()["client"],
+    "url": nm.server_url(),
+    "version": nm.nats_version(),
+    "oidc_providers": providers,
+    "user_domains": domains,
+}, fp=sys.stdout)

@@ -1,0 +1,12 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Restic must not write under a running server (restore over an instance
+# that was already configured)
+
+exec 1>&2
+systemctl --user stop nats.service nats-server.service nui.service oauth2-proxy.service || :

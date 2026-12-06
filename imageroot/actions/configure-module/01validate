@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# The dashboard needs a host name that no other route uses and an OpenID
+# Connect provider: an ns8-idp instance with a user domain, or manual
+# issuer and client credentials. It is never exposed without login.
+#
+
+import json
+import os
+import sys
+import agent
+import nats_ns8 as nm
+
+agent.set_weight(os.path.basename(__file__), 0)
+
+data = json.load(sys.stdin)
+if not data.get("dashboard"):
+    sys.exit(0)
+
+host = (data.get("ui_host") or "").strip()
+if not host:
+    nm.validation_error("ui_host", host, "required")
+if host != nm.env("TRAEFIK_HOST") and agent.http_route_in_use(domain=host):
+    nm.validation_error("ui_host", host, "domain_already_used_in_traefik")
+
+provider = data.get("oidc_provider") or ""
+if not provider:
+    nm.validation_error("oidc_provider", provider, "required")
+
+if provider == "manual":
+    if not data.get("oidc_issuer"):
+        nm.validation_error("oidc_issuer", "", "required")
+    if not data.get("oidc_client_id"):
+        nm.validation_error("oidc_client_id", "", "required")
+    if not data.get("oidc_client_secret") and not nm.read_secrets().get("OIDC_CLIENT_SECRET"):
+        nm.validation_error("oidc_client_secret", "", "required")
+else:
+    rdb = agent.redis_connect(use_replica=True)
+    if provider not in [p["module_id"] for p in nm.oidc_providers(rdb)]:
+        nm.validation_error("oidc_provider", provider, "oidc_provider_not_found")
+    domain = data.get("oidc_domain") or ""
+    if not domain:
+        nm.validation_error("oidc_domain", domain, "required")
+    if domain not in nm.user_domains(rdb):
+        nm.validation_error("oidc_domain", domain, "user_domain_not_found")

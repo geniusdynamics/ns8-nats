@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Traefik route of the dashboard (oauth2-proxy on the loopback dashboard
+# port), removed when the dashboard is off.
+#
+
+import json
+import os
+import sys
+import agent
+import nats_ns8 as nm
+
+data = json.load(sys.stdin)
+module_id = os.environ["MODULE_ID"]
+
+if data.get("dashboard"):
+    agent.set_route({
+        "instance": module_id,
+        "url": f"http://127.0.0.1:{nm.ports()['dashboard']}",
+        "host": data["ui_host"].strip(),
+        "http2https": data.get("http2https", True),
+        "lets_encrypt": data.get("lets_encrypt", False),
+    })
+elif agent.get_route(module_id):
+    ret = agent.tasks.run(agent_id=agent.resolve_agent_id("traefik@node"), action="delete-route",
+                          data={"instance": module_id}, extra={"isNotificationHidden": True})
+    if ret["exit_code"] != 0:
+        nm.warning(f"Cannot remove the dashboard route (exit code {ret['exit_code']})")

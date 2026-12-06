@@ -1,0 +1,90 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Configure NATS",
+    "$id": "http://nethserver.org/json-schema/task/input/nats/configure-module",
+    "description": "Start the NATS server. Every field is optional: an empty object starts the server with the defaults. The NUI dashboard is off by default; turning it on needs a host name and an OpenID Connect provider",
+    "examples": [
+        {},
+        {
+            "stream_max_age_hours": 72
+        },
+        {
+            "dashboard": true,
+            "ui_host": "nats.example.org",
+            "lets_encrypt": true,
+            "oidc_provider": "idp1",
+            "oidc_domain": "dp.example.org"
+        },
+        {
+            "dashboard": true,
+            "ui_host": "nats.example.org",
+            "oidc_provider": "manual",
+            "oidc_issuer": "https://sso.example.org/realms/main",
+            "oidc_client_id": "nats1",
+            "oidc_client_secret": "s3cr3t",
+            "oidc_allowed_groups": ["nats-admins"]
+        }
+    ],
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "stream_max_age_hours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 87600,
+            "description": "Default maximum age of the messages of the streams created for clients that do not set max_age_hours. Default 168 (7 days)"
+        },
+        "dashboard": {
+            "type": "boolean",
+            "description": "Run the NUI web dashboard behind an OpenID Connect login (oauth2-proxy)"
+        },
+        "ui_host": {
+            "type": "string",
+            "description": "Host name of the dashboard, like nats.example.org",
+            "anyOf": [
+                {"maxLength": 0},
+                {"format": "hostname", "pattern": "\\."}
+            ]
+        },
+        "http2https": {
+            "type": "boolean",
+            "description": "Redirect HTTP requests of the dashboard to HTTPS. Default true"
+        },
+        "lets_encrypt": {
+            "type": "boolean",
+            "description": "Request a Let's Encrypt certificate for ui_host"
+        },
+        "oidc_provider": {
+            "type": "string",
+            "pattern": "^(manual|[a-z][a-z0-9_-]*[0-9]+)?$",
+            "description": "Module ID of an ns8-idp instance, or manual"
+        },
+        "oidc_domain": {
+            "type": "string",
+            "description": "With an ns8-idp provider: user domain of the realm. The module is bound to it"
+        },
+        "oidc_issuer": {
+            "type": "string",
+            "anyOf": [
+                {"maxLength": 0},
+                {"pattern": "^https://[^\\s]+$"}
+            ],
+            "description": "With manual: OIDC issuer URL"
+        },
+        "oidc_client_id": {
+            "type": "string",
+            "pattern": "^[^\\s]*$",
+            "description": "With manual: OIDC client ID"
+        },
+        "oidc_client_secret": {
+            "type": "string",
+            "pattern": "^[^\\s]*$",
+            "description": "With manual: OIDC client secret. Write-only: empty keeps the current one"
+        },
+        "oidc_allowed_groups": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^[^,\\s]+$"},
+            "description": "Only members of these groups (groups claim of the ID token) can open the dashboard. Empty: every user of the provider"
+        }
+    }
+}

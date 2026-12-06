@@ -1,0 +1,67 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Grant client credentials",
+    "$id": "http://nethserver.org/json-schema/task/input/nats/grant-client",
+    "description": "Role natsclient (authorization nats@any:natsclient). Create or update the NATS user of the calling module and rotate its password. A module caller always acts on its own client ID; client_id is for administrators. Subjects: dot-separated tokens of letters, digits, '-' and '_'; '*' and a final '>' are wildcards; the first token is a literal that does not start with '$' or '_'. See README, Client contract",
+    "examples": [
+        {
+            "publish": ["kumomta.kumomta1.>"],
+            "stream": {"name": "KUMOMTA_KUMOMTA1", "subjects": ["kumomta.kumomta1.>"], "max_age_hours": 168, "max_bytes": 0}
+        },
+        {
+            "stream": {"name": "KUMOMTA_KUMOMTA1"},
+            "consumer": true
+        },
+        {
+            "client_id": "robot",
+            "subscribe": ["robot.>"]
+        }
+    ],
+    "type": "object",
+    "additionalProperties": false,
+    "definitions": {
+        "subject": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[A-Za-z0-9-][A-Za-z0-9_-]*(\\.([A-Za-z0-9_-]+|\\*))*(\\.>)?$"
+        }
+    },
+    "properties": {
+        "client_id": {
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_.-]{0,62})?$"
+        },
+        "publish": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {"$ref": "#/definitions/subject"},
+            "description": "Subjects the client may publish to. Default: the stream subjects (without consumer), else none"
+        },
+        "subscribe": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {"$ref": "#/definitions/subject"},
+            "description": "Subjects the client may subscribe to. _INBOX.> is always added"
+        },
+        "stream": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+                "name": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+                "subjects": {
+                    "type": "array",
+                    "maxItems": 64,
+                    "items": {"$ref": "#/definitions/subject"},
+                    "description": "Subjects captured by the stream. Without subjects the stream must exist"
+                },
+                "max_age_hours": {"type": "integer", "minimum": 1, "maximum": 87600},
+                "max_bytes": {"type": "integer", "minimum": 0, "description": "0: no size limit"}
+            }
+        },
+        "consumer": {
+            "type": "boolean",
+            "description": "Also allow creating and reading durable consumers of the stream (bridges)"
+        }
+    }
+}
