@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Server and JetStream figures from the monitoring port (loopback only):
+# version, connections, traffic, streams. No secrets: readers can run it.
+#
+
+import json
+import sys
+import nats_ns8 as nm
+
+out = {
+    "configured": nm.is_configured(),
+    "running": False,
+    "url": nm.server_url() if nm.is_configured() else "",
+    "dashboard_url": f"https://{nm.env('TRAEFIK_HOST')}" if nm.is_dashboard() and nm.env("TRAEFIK_HOST") else "",
+    "version": nm.nats_version(),
+    "uptime": "",
+    "connections": 0,
+    "total_connections": 0,
+    "in_msgs": 0,
+    "out_msgs": 0,
+    "in_bytes": 0,
+    "out_bytes": 0,
+    "jetstream": {"enabled": False, "streams": 0, "consumers": 0, "messages": 0, "bytes": 0},
+    "streams": [],
+}
+
+if nm.is_configured() and nm.unit_active(nm.UNITS["server"]):
+    try:
+        varz = nm.monitor_get("/varz")
+        out.update({
+            "running": True,
+            "version": varz.get("version", out["version"]),
+            "uptime": varz.get("uptime", ""),
+            "connections": int(varz.get("connections", 0)),
+            "total_connections": int(varz.get("total_connections", 0)),
+            "in_msgs": int(varz.get("in_msgs", 0)),
+            "out_msgs": int(varz.get("out_msgs", 0)),
+            "in_bytes": int(varz.get("in_bytes", 0)),
+            "out_bytes": int(varz.get("out_bytes", 0)),
+        })
+        jsz = nm.monitor_get("/jsz?accounts=true&streams=true&config=true")
+        out["jetstream"] = {
+            "enabled": not jsz.get("disabled", False),
+            "streams": int(jsz.get("streams", 0)),
+            "consumers": int(jsz.get("consumers", 0)),
+            "messages": int(jsz.get("messages", 0)),
+            "bytes": int(jsz.get("bytes", 0)),
+        }
+        owners = {name: rec.get("owner", "") for name, rec in nm.read_clients()["streams"].items()}
+        for account in jsz.get("account_details") or []:
+            for detail in account.get("stream_detail") or []:
+                summary = nm.stream_summary(detail.get("config") or {"name": detail.get("name", "")})
+                state = detail.get("state") or {}
+                summary.update({
+                    "owner": owners.get(summary["name"], ""),
+                    "messages": int(state.get("messages", 0)),
+                    "bytes": int(state.get("bytes", 0)),
+                    "consumers": int(state.get("consumer_count", 0)),
+                    "first_ts": state.get("first_ts", ""),
+                    "last_ts": state.get("last_ts", ""),
+                })
+                out["streams"].append(summary)
+        out["streams"].sort(key=lambda s: s["name"])
+    except Exception as ex:
+        nm.warning(f"Cannot read the NATS monitoring endpoint: {type(ex).__name__}")
+
+json.dump(out, fp=sys.stdout)

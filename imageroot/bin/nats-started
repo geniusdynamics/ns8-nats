@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# ExecStartPost of nats-server.service:
+# - wait until the server answers with JetStream ready
+# - create the missing streams of the clients and, at the first start
+#   after a restore, those saved by the backup
+# - publish the service record
+#
+
+import os
+import sys
+import agent
+import nats_ns8 as nm
+
+if not nm.wait_ready(timeout=240):
+    print(agent.SD_ERR + "The NATS server is not ready", file=sys.stderr)
+    sys.exit(1)
+
+marker = nm.state_path(nm.RESTORE_MARKER)
+try:
+    nm.ensure_known_streams(include_backup=os.path.exists(marker))
+    nm.remove_file(marker)
+except Exception as ex:
+    nm.warning(f"Cannot check the JetStream streams: {ex}")
+
+try:
+    nm.publish_record()
+except Exception as ex:
+    nm.warning(f"Cannot publish the service record: {ex}")

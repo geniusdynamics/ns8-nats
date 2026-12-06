@@ -1,17 +1,41 @@
-#!/bin/bash
+#!/usr/bin/env python3
 
 #
-# Copyright (C) 2023 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-set -e
 
-# Redirect any output to the journal (stderr)
-exec 1>&2
+#
+# Start NATS and, when on, the dashboard. A running server is not
+# restarted when only its users changed: it reloads (SIGHUP). The pod is
+# created again only when its published ports changed (VPN address). The
+# environment written by the previous steps is reloaded here.
+#
 
-# If the control reaches this step, the service can be enabled and started
+import os
+import agent
+import nats_ns8 as nm
 
-touch smarthost.env
+os.environ.update(agent.read_envfile("environment"))
 
-systemctl --user enable kickstart.service
-systemctl --user restart kickstart.service
+changed = nm.render_all()
+pod, server = nm.UNITS["pod"], nm.UNITS["server"]
+dashboard_units = [nm.UNITS["nui"], nm.UNITS["oauth2-proxy"]]
+
+nm.systemctl("enable", pod, check=True)
+restart_pod = changed["pod"] or not nm.unit_active(pod) or not nm.unit_active(server)
+if restart_pod:
+    units = [pod, server] + (dashboard_units if nm.is_dashboard() else [])
+    nm.systemctl("restart", *units, check=True)
+elif changed["server"]:
+    nm.reload_server()
+
+if nm.is_dashboard():
+    nm.systemctl("enable", *dashboard_units, check=True)
+    if not restart_pod:
+        if changed["dashboard"] or not all(nm.unit_active(u) for u in dashboard_units):
+            nm.systemctl("restart", *dashboard_units, check=True)
+else:
+    nm.systemctl("disable", "--now", *dashboard_units)
+
+agent.assert_exp(nm.wait_ready(timeout=120), "NATS is not ready")

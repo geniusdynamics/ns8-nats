@@ -1,0 +1,40 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "NATS clients",
+    "$id": "http://nethserver.org/json-schema/task/output/nats/list-clients",
+    "type": "object",
+    "required": ["clients", "streams"],
+    "properties": {
+        "clients": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["client_id", "username", "publish", "subscribe", "stream", "consumer"],
+                "properties": {
+                    "client_id": {"type": "string"},
+                    "username": {"type": "string"},
+                    "publish": {"type": "array", "items": {"type": "string"}},
+                    "subscribe": {"type": "array", "items": {"type": "string"}},
+                    "stream": {"type": "string"},
+                    "consumer": {"type": "boolean"},
+                    "updated": {"type": "string"}
+                }
+            }
+        },
+        "streams": {
+            "type": "array",
+            "description": "Streams created for clients, with the client that owns them",
+            "items": {
+                "type": "object",
+                "required": ["name", "owner", "subjects"],
+                "properties": {
+                    "name": {"type": "string"},
+                    "owner": {"type": "string"},
+                    "subjects": {"type": "array", "items": {"type": "string"}},
+                    "max_age_hours": {"type": "integer"},
+                    "max_bytes": {"type": "integer"}
+                }
+            }
+        }
+    }
+}

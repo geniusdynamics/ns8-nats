@@ -1,0 +1,39 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Client credentials",
+    "$id": "http://nethserver.org/json-schema/task/output/nats/grant-client",
+    "description": "The only place where the client password appears",
+    "type": "object",
+    "required": [
+        "client_id",
+        "username",
+        "password",
+        "servers",
+        "jetstream",
+        "tls",
+        "publish",
+        "subscribe",
+        "stream"
+    ],
+    "properties": {
+        "client_id": {"type": "string"},
+        "username": {"type": "string"},
+        "password": {"type": "string"},
+        "servers": {"type": "array", "items": {"type": "string"}},
+        "jetstream": {"type": "boolean"},
+        "tls": {"type": "boolean"},
+        "publish": {"type": "array", "items": {"type": "string"}, "description": "Effective publish allow list"},
+        "subscribe": {"type": "array", "items": {"type": "string"}, "description": "Effective subscribe allow list"},
+        "stream": {
+            "type": ["object", "null"],
+            "required": ["name", "subjects", "max_age_hours", "max_bytes"],
+            "properties": {
+                "name": {"type": "string"},
+                "subjects": {"type": "array", "items": {"type": "string"}},
+                "max_age_hours": {"type": "integer"},
+                "max_bytes": {"type": "integer"}
+            }
+        },
+        "consumer": {"type": "boolean"}
+    }
+}

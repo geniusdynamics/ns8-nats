@@ -1,11 +1,35 @@
-#!/bin/bash
+#!/usr/bin/env python3
 
 #
-# Copyright (C) 2022 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-set -e
+#
+# Before the Restic backup: save the configuration of every JetStream
+# stream (no messages) to state/jetstream-streams.json. A restored
+# instance creates the missing streams from it, empty. See README,
+# "Backup and restore".
+#
 
-echo "Dumping kickstart postgres database"
-podman exec postgresql-app pg_dump -U postgres --format=c  kickstart > kickstart.pg_dump
+import json
+import sys
+import agent
+import nats_ns8 as nm
+
+if not nm.is_configured():
+    sys.exit(0)
+if not nm.unit_active(nm.UNITS["server"]):
+    nm.warning("NATS is not running: the stream list of the previous backup is kept")
+    sys.exit(0)
+
+try:
+    with nm.admin_client(timeout=10) as client:
+        streams = nm.list_streams(client)
+except Exception as ex:
+    print(agent.SD_ERR + f"Cannot read the JetStream streams: {ex}", file=sys.stderr)
+    sys.exit(1)
+
+nm.write_private(nm.state_path(nm.STREAMS_BACKUP_FILE),
+                 json.dumps({"streams": streams}, indent=2, sort_keys=True) + "\n", 0o600)
+print(f"Saved the configuration of {len(streams)} streams", file=sys.stderr)

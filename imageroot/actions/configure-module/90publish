@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Publish the service record (fires service-nats-changed on change)
+
+import os
+import agent
+import nats_ns8 as nm
+
+os.environ.update(agent.read_envfile("environment"))
+nm.publish_record()

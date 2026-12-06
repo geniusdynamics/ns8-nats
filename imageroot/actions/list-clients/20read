@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Client users of NATS: IDs, permissions and streams. No secrets (not
+# even the password hashes): readers can run it.
+
+import json
+import sys
+import nats_ns8 as nm
+
+data = nm.read_clients()
+clients = []
+for client_id in sorted(data["clients"]):
+    rec = data["clients"][client_id]
+    publish, subscribe = nm.client_permissions(rec)
+    clients.append({
+        "client_id": client_id,
+        "username": rec.get("username", client_id),
+        "publish": publish,
+        "subscribe": subscribe,
+        "stream": rec.get("stream") or "",
+        "consumer": bool(rec.get("consumer")),
+        "updated": rec.get("updated", ""),
+    })
+streams = [{"name": name, "owner": rec.get("owner", ""), "subjects": rec.get("subjects", []),
+            "max_age_hours": rec.get("max_age_hours", 0), "max_bytes": rec.get("max_bytes", 0)}
+           for name, rec in sorted(data["streams"].items())]
+json.dump({"clients": clients, "streams": streams}, fp=sys.stdout)

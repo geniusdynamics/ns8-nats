@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# The cluster VPN changed: if the client port is not published on the new
+# VPN address of this node, create the pod again and publish the new
+# service record (service-nats-changed).
+#
+
+import sys
+import nats_ns8 as nm
+
+if not nm.is_configured():
+    sys.exit(0)
+if nm.render_pod_env():
+    units = [nm.UNITS["pod"], nm.UNITS["server"]]
+    if nm.is_dashboard():
+        units += [nm.UNITS["nui"], nm.UNITS["oauth2-proxy"]]
+    nm.systemctl("-T", "try-restart", *units)
+nm.publish_record()

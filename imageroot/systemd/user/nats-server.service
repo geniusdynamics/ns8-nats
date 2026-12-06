@@ -1,0 +1,47 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# NATS server with JetStream (store in the nats-data volume). The
+# configuration state/nats/nats.json holds the bcrypt hashes of the users:
+# it is 0600, rendered by nats-prepare and reloaded with SIGHUP (reload).
+#
+[Unit]
+Description=NATS server
+BindsTo=nats.service
+After=nats.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStartSec=300
+TimeoutStopSec=60
+ExecStartPre=/bin/rm -f %t/%N.pid %t/%N.ctr-id
+ExecStartPre=runagent nats-prepare
+ExecStart=/usr/bin/podman run \
+    --detach \
+    --conmon-pidfile=%t/%N.pid \
+    --cidfile=%t/%N.ctr-id \
+    --cgroups=no-conmon \
+    --pod-id-file=%t/nats.pod-id \
+    --replace --name=%N \
+    --cap-drop=all \
+    --security-opt=no-new-privileges \
+    --entrypoint=/usr/local/bin/nats-server \
+    --volume=nats-data:/data:Z \
+    --volume=%S/state/nats:/etc/ns8-nats:Z \
+    ${NATS_IMAGE} \
+    --config /etc/ns8-nats/nats.json
+ExecStartPost=runagent nats-started
+ExecReload=/usr/bin/podman kill --signal=HUP %N
+ExecStop=/usr/bin/podman stop --ignore --cidfile=%t/%N.ctr-id -t 50
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile=%t/%N.ctr-id
+PIDFile=%t/%N.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

@@ -1,26 +1,46 @@
 #!/usr/bin/env python3
 
 #
-# Copyright (C) 2022 Nethesis S.r.l.
+# Copyright (C) 2026 Genius Dynamics
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
 #
-# Read configuration
+# Current settings, the client endpoint, the ns8-idp instances and the
+# user domains for the dashboard login. No secrets: readers can run it.
 #
 
-import os
-import sys
 import json
+import sys
 import agent
+import nats_ns8 as nm
 
-# Prepare return variable
-config = {}
+try:
+    rdb = agent.redis_connect(use_replica=True)
+    providers = [{k: p[k] for k in ("module_id", "ui_name", "host")} for p in nm.oidc_providers(rdb)]
+    domains = nm.user_domains(rdb)
+except Exception as ex:
+    nm.warning(f"Cannot list the OIDC providers and user domains: {type(ex).__name__}")
+    providers, domains = [], []
 
-# Read current configuration from the environment file
-config["host"] = os.getenv("TRAEFIK_HOST","")
-config["http2https"] = os.getenv("TRAEFIK_HTTP2HTTPS") == "True"
-config["lets_encrypt"] = agent.get_route(os.environ['MODULE_ID']).get('lets_encrypt', False)
-
-# Dump the configuration to stdout
-json.dump(config, fp=sys.stdout)
+groups = [g for g in nm.env("OIDC_ALLOWED_GROUPS").split(",") if g]
+json.dump({
+    "configured": nm.is_configured(),
+    "stream_max_age_hours": nm.stream_max_age_hours(),
+    "dashboard": nm.is_dashboard(),
+    "ui_host": nm.env("TRAEFIK_HOST"),
+    "http2https": nm.env("TRAEFIK_HTTP2HTTPS", "True").lower() == "true",
+    "lets_encrypt": nm.env("TRAEFIK_LETS_ENCRYPT", "False").lower() == "true",
+    "oidc_provider": nm.env("OIDC_PROVIDER"),
+    "oidc_domain": nm.env("OIDC_DOMAIN"),
+    "oidc_issuer": nm.env("OIDC_ISSUER"),
+    "oidc_client_id": nm.env("OIDC_CLIENT_ID"),
+    "oidc_client_secret_set": bool(nm.read_secrets().get("OIDC_CLIENT_SECRET")),
+    "oidc_allowed_groups": groups,
+    "host": nm.local_host(),
+    "port": nm.ports()["client"],
+    "url": nm.server_url(),
+    "version": nm.nats_version(),
+    "oidc_providers": providers,
+    "user_domains": domains,
+}, fp=sys.stdout)

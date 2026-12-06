@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# ExecStartPre of nats.service: create the pod with the ports of
+# state/pod.args (rendered by nats-prepare): the NATS client port on the
+# node cluster VPN address and on loopback, monitoring and dashboard on
+# loopback only.
+#
+# Usage: nats-pod-create PIDFILE PODIDFILE
+#
+
+import os
+import sys
+import nats_ns8 as nm
+
+pidfile, podidfile = sys.argv[1], sys.argv[2]
+with open(nm.state_path("pod.args")) as fp:
+    publish = [line.strip() for line in fp if line.strip().startswith("--publish=")]
+args = ["podman", "pod", "create", "--infra-conmon-pidfile", pidfile, "--pod-id-file", podidfile,
+        "--name", "nats", *publish, "--replace"]
+print(" ".join(args), file=sys.stderr)
+os.execvp("podman", args)

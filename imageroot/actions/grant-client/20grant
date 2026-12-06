@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# Create or update the NATS user of a client and return its credentials
+# (role natsclient). Every call rotates the password: NATS gets only its
+# bcrypt hash, the clear password exists only in this output, which goes
+# to the caller and is never logged.
+#
+# With "stream" the stream is created or updated first, as the module
+# admin user. A stream recorded for another client is used as it is: its
+# subjects and limits are not changed (a consumer bridge names the stream
+# of the publisher). See README, "Client contract".
+#
+
+import json
+import sys
+import time
+import agent
+import nats_ns8 as nm
+
+data = json.load(sys.stdin)
+if not nm.is_configured():
+    nm.validation_error("", "", "not_configured")
+client_id = nm.resolve_client_id(data)
+
+for field in ("publish", "subscribe"):
+    for subject in data.get(field) or []:
+        if not nm.valid_subject(subject):
+            nm.validation_error(field, subject, "invalid_subject")
+
+stream_req = data.get("stream") or None
+consumer = bool(data.get("consumer"))
+name, subjects, max_age_hours, max_bytes = "", [], None, None
+if stream_req:
+    name = stream_req.get("name") or ""
+    if not nm.STREAM_NAME_RE.match(name):
+        nm.validation_error("stream", name, "invalid_stream_name")
+    subjects = nm.dedupe(stream_req.get("subjects") or [])
+    for subject in subjects:
+        if not nm.valid_subject(subject):
+            nm.validation_error("stream", subject, "invalid_subject")
+    max_age_hours = stream_req.get("max_age_hours")
+    max_bytes = stream_req.get("max_bytes")
+elif consumer:
+    nm.validation_error("consumer", True, "stream_required")
+
+publish = data.get("publish")
+if publish is None:
+    # A publisher with a stream publishes to the stream subjects
+    publish = subjects if (subjects and not consumer) else []
+publish = nm.dedupe(publish)
+subscribe = nm.dedupe(data.get("subscribe") or [])
+
+if not nm.unit_active(nm.UNITS["server"]):
+    print(agent.SD_ERR + "The NATS server is not running", file=sys.stderr)
+    sys.exit(1)
+
+with nm.Lock():
+    clients = nm.read_clients()
+    stream_out = None
+    if name:
+        owner = clients["streams"].get(name, {}).get("owner")
+        own = owner in (None, client_id) or owner not in clients["clients"]
+        if own and max_age_hours is None and name not in clients["streams"]:
+            max_age_hours = nm.stream_max_age_hours()
+        try:
+            with nm.admin_client() as conn:
+                config = nm.ensure_stream(conn, name, subjects, max_age_hours, max_bytes, update=own)
+        except nm.JetStreamError as ex:
+            if ex.err_code == nm.JS_ERR_STREAM_NOT_FOUND:
+                nm.validation_error("stream", name, "stream_not_found")
+            if ex.err_code == nm.JS_ERR_SUBJECTS_OVERLAP:
+                nm.validation_error("stream", name, "stream_subjects_overlap")
+            print(agent.SD_ERR + f"Cannot set up the stream {name}: {ex}", file=sys.stderr)
+            sys.exit(1)
+        stream_out = nm.stream_summary(config)
+        if own:
+            clients["streams"][name] = {
+                "owner": client_id,
+                "subjects": stream_out["subjects"],
+                "max_age_hours": stream_out["max_age_hours"],
+                "max_bytes": stream_out["max_bytes"],
+            }
+        print(f"Stream {name} ready for {client_id}" + ("" if own else f" (owned by {owner})"), file=sys.stderr)
+
+    password = nm.new_password()
+    record = {
+        "username": client_id,
+        "password_hash": nm.bcrypt_hash(password),
+        "publish": publish,
+        "subscribe": subscribe,
+        "stream": name,
+        "consumer": consumer,
+        "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    clients["clients"][client_id] = record
+    nm.write_clients(clients)
+    nm.render_server_config(clients=clients)
+    nm.reload_server()
+
+print(f"NATS user {client_id} granted", file=sys.stderr)
+eff_publish, eff_subscribe = nm.client_permissions(record)
+json.dump({
+    "client_id": client_id,
+    "username": client_id,
+    "password": password,
+    "servers": [nm.server_url()],
+    "jetstream": True,
+    "tls": False,
+    "publish": eff_publish,
+    "subscribe": eff_subscribe,
+    "stream": stream_out,
+    "consumer": consumer,
+}, fp=sys.stdout)

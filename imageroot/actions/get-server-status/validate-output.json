@@ -1,0 +1,51 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "NATS server status",
+    "$id": "http://nethserver.org/json-schema/task/output/nats/get-server-status",
+    "type": "object",
+    "required": ["configured", "running", "url", "version", "connections", "jetstream", "streams"],
+    "properties": {
+        "configured": {"type": "boolean"},
+        "running": {"type": "boolean"},
+        "url": {"type": "string"},
+        "dashboard_url": {"type": "string"},
+        "version": {"type": "string"},
+        "uptime": {"type": "string"},
+        "connections": {"type": "integer"},
+        "total_connections": {"type": "integer"},
+        "in_msgs": {"type": "integer"},
+        "out_msgs": {"type": "integer"},
+        "in_bytes": {"type": "integer"},
+        "out_bytes": {"type": "integer"},
+        "jetstream": {
+            "type": "object",
+            "required": ["enabled", "streams", "consumers", "messages", "bytes"],
+            "properties": {
+                "enabled": {"type": "boolean"},
+                "streams": {"type": "integer"},
+                "consumers": {"type": "integer"},
+                "messages": {"type": "integer"},
+                "bytes": {"type": "integer"}
+            }
+        },
+        "streams": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["name", "subjects", "messages", "bytes", "consumers"],
+                "properties": {
+                    "name": {"type": "string"},
+                    "subjects": {"type": "array", "items": {"type": "string"}},
+                    "owner": {"type": "string"},
+                    "max_age_hours": {"type": "integer"},
+                    "max_bytes": {"type": "integer"},
+                    "messages": {"type": "integer"},
+                    "bytes": {"type": "integer"},
+                    "consumers": {"type": "integer"},
+                    "first_ts": {"type": "string"},
+                    "last_ts": {"type": "string"}
+                }
+            }
+        }
+    }
+}
