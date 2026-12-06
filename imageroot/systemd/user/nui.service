@@ -1,0 +1,45 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# NUI web dashboard (optional). It has no login of its own: it listens
+# inside the pod only and is reached through oauth2-proxy. Its connection
+# to NATS (state/nui/, 0600) is imported at every start.
+#
+[Unit]
+Description=NATS NUI dashboard
+BindsTo=nats.service
+After=nats.service nats-server.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+TimeoutStopSec=30
+ExecStartPre=/bin/rm -f %t/%N.pid %t/%N.ctr-id
+ExecStartPre=runagent nats-prepare
+ExecStart=/usr/bin/podman run \
+    --detach \
+    --conmon-pidfile=%t/%N.pid \
+    --cidfile=%t/%N.ctr-id \
+    --cgroups=no-conmon \
+    --pod-id-file=%t/nats.pod-id \
+    --replace --name=%N \
+    --entrypoint=/cmd/nui-web \
+    --volume=nui-db:/db:Z \
+    --volume=%S/state/nui:/nui-contexts:Z \
+    ${NUI_IMAGE} \
+    --db-path=/db \
+    --proto-schemas-path=/db/protoschemas \
+    --cddl-schemas-path=/db/cddlschemas \
+    --nats-cli-contexts=/nui-contexts
+ExecStop=/usr/bin/podman stop --ignore --cidfile=%t/%N.ctr-id -t 20
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile=%t/%N.ctr-id
+PIDFile=%t/%N.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

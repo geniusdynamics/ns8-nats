@@ -1,0 +1,42 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+#
+# OpenID Connect login in front of the NUI dashboard (optional). Its
+# settings, client and cookie secrets included, are in the 0600 file
+# state/oauth2-proxy.env rendered by nats-prepare.
+#
+[Unit]
+Description=NATS dashboard login (oauth2-proxy)
+BindsTo=nats.service
+After=nats.service nui.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+WorkingDirectory=%S/state
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+ExecStartPre=/bin/rm -f %t/%N.pid %t/%N.ctr-id
+ExecStartPre=runagent nats-prepare
+ExecStart=/usr/bin/podman run \
+    --detach \
+    --conmon-pidfile=%t/%N.pid \
+    --cidfile=%t/%N.ctr-id \
+    --cgroups=no-conmon \
+    --pod-id-file=%t/nats.pod-id \
+    --replace --name=%N \
+    --cap-drop=all \
+    --security-opt=no-new-privileges \
+    --env-file=%S/state/oauth2-proxy.env \
+    ${OAUTH2_PROXY_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile=%t/%N.ctr-id -t 20
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile=%t/%N.ctr-id
+PIDFile=%t/%N.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

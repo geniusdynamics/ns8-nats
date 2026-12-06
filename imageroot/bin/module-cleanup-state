@@ -1,0 +1,10 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Nothing to clean: state/jetstream-streams.json is kept, so a restart
+# after a restore can recreate the streams
+exit 0
